@@ -61,7 +61,41 @@ async function signImagePaths(products){
   }
 }
 
-async function reload(){
+let reloadPromise = null;
+
+function isJwtFutureError(err){
+  const code = String(err?.code || '');
+  const message = String(err?.message || '').toLowerCase();
+  return code === 'PGRST303' && message.includes('jwt issued at future');
+}
+
+function sleep(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function refreshAuthSessionForClockSkew(){
+  // Give a small clock skew a moment to settle before asking Auth for a fresh JWT.
+  await sleep(1500);
+  const { data, error } = await sb.auth.refreshSession();
+  if(error) throw error;
+  const session = data?.session || null;
+  if(!session?.user) throw new Error('로그인 세션을 갱신하지 못했어요. 다시 로그인해 주세요.');
+  currentUser = session.user;
+  setAuthUI(session.user);
+  return session;
+}
+
+async function loadProtectedTablesOnce(){
+  const [productsRes, wishlistRes] = await Promise.all([
+    sb.from('cosmetics').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false }),
+    sb.from('wishlist').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false })
+  ]);
+
+  // Throw the first auth/data error so the caller can decide whether it is safe to retry.
+  if(productsRes.error) throw productsRes.error;
+  if(wishlistRes.error) throw wishlistRes.error;
+  return { productsRes, wishlistRes };
+}
+
+async function reloadInternal(){
   if(!currentUser) return;
 
   // Make sure the browser client has a live session before hitting RLS-protected tables.
@@ -74,16 +108,28 @@ async function reload(){
   }
   currentUser = sessionUser;
 
-  const [productsRes, wishlistRes] = await Promise.all([
-    sb.from('cosmetics').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false }),
-    sb.from('wishlist').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false })
-  ]);
-  if(productsRes.error) throw productsRes.error;
-  if(wishlistRes.error) throw wishlistRes.error;
-  state.products = (productsRes.data || []).map(dbProductToUI);
-  state.wishlist = (wishlistRes.data || []).map(dbWishToUI);
+  let result;
+  try{
+    result = await loadProtectedTablesOnce();
+  }catch(err){
+    if(!isJwtFutureError(err)) throw err;
+    console.warn('Supabase JWT clock skew detected. Refreshing session and retrying once.', err);
+    await refreshAuthSessionForClockSkew();
+    result = await loadProtectedTablesOnce();
+  }
+
+  state.products = (result.productsRes.data || []).map(dbProductToUI);
+  state.wishlist = (result.wishlistRes.data || []).map(dbWishToUI);
   await signImagePaths(state.products);
   renderAll();
+}
+
+async function reload(){
+  // Login + auth events can fire almost together. Share one in-flight reload instead
+  // of issuing duplicate RLS requests with different token timing.
+  if(reloadPromise) return reloadPromise;
+  reloadPromise = reloadInternal().finally(() => { reloadPromise = null; });
+  return reloadPromise;
 }
 
 function showView(view){
@@ -256,7 +302,7 @@ async function initAuth(){
 
     // Covers cross-tab sign-in and refreshed sessions without doing async work
     // inside the auth callback itself.
-    if((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && user){
+    if(event === 'TOKEN_REFRESHED' && user){
       setTimeout(() => {
         reload().catch(e => showError(e, '데이터를 불러오지 못했어요.'));
       }, 0);
