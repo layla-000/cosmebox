@@ -7,7 +7,7 @@
   <meta name="description" content="Personal cosmetics collection manager" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <title>Cosmetic Box</title>
-  <link rel="stylesheet" href="styles.css?v=0.3.0" />
+  <link rel="stylesheet" href="styles.css?v=0.3.1" />
 </head>
 <body>
   <section class="auth-gate" id="authGate">
@@ -37,6 +37,7 @@
         <button class="nav-item" data-view="skincare"><span>◌</span> 기초</button>
         <button class="nav-item" data-view="base"><span>◇</span> 베이스</button>
         <button class="nav-item" data-view="color"><span>✦</span> 색조</button>
+        <button class="nav-item" data-view="perfume"><span>♢</span> 향수</button>
         <button class="nav-item" data-view="wishlist"><span>☆</span> Wishlist</button>
         <button class="nav-item" data-view="search"><span>⌕</span> Search</button>
       </nav>
@@ -63,17 +64,18 @@
           <div>
             <p class="eyebrow">MY VANITY ARCHIVE</p>
             <h2>가지고 있는 화장품을 한눈에 정리해요.</h2>
-            <p class="hero-copy">기초, 베이스, 색조 제품과 위시리스트를 빠르게 등록하고 브랜드·태그·세부 카테고리로 찾아보세요.</p>
+            <p class="hero-copy">기초, 베이스, 색조, 향수와 위시리스트를 빠르게 등록하고 브랜드·태그·세부 카테고리로 찾아보세요.</p>
           </div>
           <div class="hero-badge">💄</div>
         </section>
 
         <section class="section-block">
           <div class="section-heading"><div><p class="eyebrow">QUICK ADD</p><h2>빠른 등록</h2></div></div>
-          <div class="quick-grid four">
+          <div class="quick-grid five">
             <button class="quick-card" data-add-type="skincare"><span class="quick-icon">🫧</span><span><strong>기초 등록</strong><small>Skincare</small></span><b>＋</b></button>
             <button class="quick-card" data-add-type="base"><span class="quick-icon">🪞</span><span><strong>베이스 등록</strong><small>Base</small></span><b>＋</b></button>
             <button class="quick-card" data-add-type="color"><span class="quick-icon">💋</span><span><strong>색조 등록</strong><small>Color</small></span><b>＋</b></button>
+            <button class="quick-card" data-add-type="perfume"><span class="quick-icon">🧴</span><span><strong>향수 등록</strong><small>Perfume</small></span><b>＋</b></button>
             <button class="quick-card" data-add-type="wishlist"><span class="quick-icon">⭐</span><span><strong>위시리스트</strong><small>Wishlist</small></span><b>＋</b></button>
           </div>
         </section>
@@ -98,6 +100,10 @@
           <article class="stat-card" data-stat="color">
             <div class="stat-head"><span>💋 색조</span><b>0</b></div>
             <div class="stat-row"><span>아이</span><strong>0</strong></div><div class="stat-row"><span>블러셔</span><strong>0</strong></div><div class="stat-row"><span>립</span><strong>0</strong></div>
+          </article>
+          <article class="stat-card" data-stat="perfume">
+            <div class="stat-head"><span>🧴 향수</span><b>0</b></div>
+            <div class="stat-row"><span>보유 향수</span><strong>0</strong></div>
           </article>
           <article class="stat-card accent-card" data-stat="wishlist">
             <p class="eyebrow">WISHLIST</p><div class="wish-stat">0 <small>items</small></div><p>가져야해 <strong>0</strong></p><button data-view-jump="wishlist">위시리스트 보기 →</button>
@@ -128,6 +134,12 @@
         <div class="card-grid" id="colorGrid"></div>
       </section>
 
+      <section class="view" id="view-perfume">
+        <div class="page-tools"><div><p class="eyebrow">PERFUME</p><h2>향수</h2></div><button class="primary-button" data-add-type="perfume">＋ Add Perfume</button></div>
+        <div class="category-chips" id="perfumeChips"></div>
+        <div class="card-grid" id="perfumeGrid"></div>
+      </section>
+
       <section class="view" id="view-wishlist">
         <div class="page-tools"><div><p class="eyebrow">WISHLIST</p><h2>위시리스트</h2></div><button class="primary-button" data-add-type="wishlist">＋ Add Wishlist</button></div>
         <div class="toolbar wish-toolbar"><select id="wishPriorityFilter"><option value="">우선순위 · 전체</option><option>관심</option><option>보통</option><option>가져야해</option></select><select id="wishStatusFilter"><option value="">구매 상태 · 전체</option><option>아직못삼</option><option>안사기로함</option><option>구매!</option></select></div>
@@ -156,13 +168,14 @@
       <form id="productForm">
         <input type="hidden" id="productType" />
         <div class="form-grid two">
-          <label>카테고리<select id="productCategory" required></select></label>
+          <label id="productCategoryLabel">카테고리<select id="productCategory" required></select></label>
           <label>브랜드<input id="productBrand" type="text" placeholder="예: NARS" /></label>
           <label class="span-2">이름<input id="productName" type="text" required placeholder="제품명을 입력해 주세요" /></label>
           <label>용량<input id="productVolume" type="text" placeholder="예: 30ml / 4g" /></label>
           <label>보관 장소<input id="productStorage" type="text" placeholder="예: 화장대 1단" /></label>
           <label>구매 가격<input id="productPrice" type="number" min="0" step="1" placeholder="0" /></label>
           <label>구매일<input id="productPurchaseDate" type="date" /></label>
+          <label class="span-2" id="fragranceNotesWrap" hidden>향조 노트<textarea id="productFragranceNotes" rows="3" placeholder="예: 베르가못, 로즈, 머스크 / Top · Middle · Base"></textarea></label>
           <label class="span-2">태그<input id="productTags" type="text" placeholder="쉼표로 구분: 데일리, 겨울, 재구매" /></label>
         </div>
         <div class="image-inputs" id="productImageInputs"></div>
@@ -178,7 +191,7 @@
       <form id="wishlistForm">
         <div class="form-grid two">
           <label class="span-2">이름<input id="wishName" required type="text" /></label>
-          <label>카테고리<select id="wishCategory" required><option value="">선택</option><option>기초</option><option>베이스</option><option>색조</option><option>기타</option></select></label>
+          <label>카테고리<select id="wishCategory" required><option value="">선택</option><option>기초</option><option>베이스</option><option>색조</option><option>향수</option><option>기타</option></select></label>
           <label>브랜드<input id="wishBrand" type="text" /></label>
           <label>가격<input id="wishPrice" type="number" min="0" step="1" /></label>
           <label>우선순위<select id="wishPriority"><option>관심</option><option selected>보통</option><option>가져야해</option></select></label>
@@ -203,7 +216,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=0.3.0"></script>
-  <script src="app.js?v=0.3.0"></script>
+  <script src="config.js?v=0.3.1"></script>
+  <script src="app.js?v=0.3.1"></script>
 </body>
 </html>

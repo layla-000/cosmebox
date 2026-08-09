@@ -1,10 +1,11 @@
 const TYPES = {
   skincare: { label: '기초', emoji: '🫧', categories: ['토너','로션','크림','에센스','앰플','기타'], images: ['외관'] },
   base: { label: '베이스', emoji: '🪞', categories: ['파운데이션','쿠션','컨실러','하이라이터','섀딩','기타'], images: ['외관','브랜드 발색샷','실제 발색샷'] },
-  color: { label: '색조', emoji: '💋', categories: ['아이브로우','아이섀도우','팔레트','아이라이너','마스카라','블러셔','글리터','립','기타'], images: ['외관','브랜드 발색샷','실제 발색샷'] }
+  color: { label: '색조', emoji: '💋', categories: ['아이브로우','아이섀도우','팔레트','아이라이너','마스카라','블러셔','글리터','립','기타'], images: ['외관','브랜드 발색샷','실제 발색샷'] },
+  perfume: { label: '향수', emoji: '🧴', categories: ['향수'], images: ['외관'] }
 };
 
-const viewTitles = { dashboard:'Dashboard', skincare:'기초', base:'베이스', color:'색조', wishlist:'Wishlist', search:'Search' };
+const viewTitles = { dashboard:'Dashboard', skincare:'기초', base:'베이스', color:'색조', perfume:'향수', wishlist:'Wishlist', search:'Search' };
 const cfg = window.CosmeticBoxConfig || {};
 const isConfigured = Boolean(cfg.supabaseUrl && cfg.supabasePublishableKey && !cfg.supabaseUrl.includes('YOUR_') && !cfg.supabasePublishableKey.includes('YOUR_'));
 const sb = isConfigured && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey) : null;
@@ -32,7 +33,7 @@ function dbProductToUI(row){
     id: row.id, type: row.type, category: row.category, brand: row.brand || '', name: row.name,
     volume: row.volume || '', storage: row.storage_location || '', price: Number(row.purchase_price || 0),
     purchaseDate: row.purchase_date || '', tags: row.tags || [], memo: row.memo || '',
-    imagePaths: row.image_paths || {}, images: {}, createdAt: row.created_at, updatedAt: row.updated_at
+    fragranceNotes: row.fragrance_notes || '', imagePaths: row.image_paths || {}, images: {}, createdAt: row.created_at, updatedAt: row.updated_at
   };
 }
 function dbWishToUI(row){
@@ -89,7 +90,7 @@ function showView(view){
 }
 function emptyHTML(text='아직 등록된 항목이 없어요.'){ return `<div class="empty-state">${text}</div>`; }
 function cardHTML(p){
-  const t=TYPES[p.type], exterior=p.images?.exterior||'', brandSwatch=p.images?.brandSwatch||'', split=p.type!=='skincare';
+  const t=TYPES[p.type], exterior=p.images?.exterior||'', brandSwatch=p.images?.brandSwatch||'', split=['base','color'].includes(p.type);
   const image=split
     ? `<div class="card-image split"><div class="image-half">${exterior?`<img src="${exterior}" alt="${esc(p.name)} 외관">`:`<span class="placeholder-art">${t.emoji}</span>`}</div><div class="image-half">${brandSwatch?`<img src="${brandSwatch}" alt="${esc(p.name)} 브랜드 발색샷">`:`<span class="placeholder-art">🎨</span>`}</div><span class="card-badge">${esc(p.category)}</span></div>`
     : `<div class="card-image">${exterior?`<img src="${exterior}" alt="${esc(p.name)} 외관">`:`<span class="placeholder-art">${t.emoji}</span>`}<span class="card-badge">${esc(p.category)}</span></div>`;
@@ -103,17 +104,18 @@ function renderWishlist(){
   document.getElementById('wishlistList').innerHTML=list.length?list.map(w=>`<article class="wish-row" data-wish-id="${w.id}"><div class="priority ${w.priority==='가져야해'?'hot':''}">${w.priority==='가져야해'?'🔥 가져야해':esc(w.priority)}</div><div><h3>${esc(w.name)}</h3><p>${esc(w.brand||'브랜드 미등록')} · ${esc(w.category)} · <span class="purchase-status-badge">${esc(w.purchaseStatus)}</span></p></div><div class="wish-price">${money(w.price)}</div><div><p>${w.seller?esc(w.seller):'판매처 미등록'}${w.purchaseDate?` · ${esc(w.purchaseDate)}`:''}</p></div><div class="wish-actions">${w.saleUrl?`<button data-open-link="${encodeURIComponent(w.saleUrl)}">판매처 ↗</button>`:''}${w.purchaseStatus==='구매!'&&w.category!=='기타'?`<button class="move-button" data-move-wish="${w.id}">보유함으로 이동</button>`:''}<button data-edit-wish="${w.id}">수정</button></div></article>`).join(''):emptyHTML('위시리스트가 비어 있어요.');
 }
 function renderStats(){
-  const s=state.products.filter(p=>p.type==='skincare'), b=state.products.filter(p=>p.type==='base'), c=state.products.filter(p=>p.type==='color');
-  const cards={skincare:document.querySelector('[data-stat="skincare"]'),base:document.querySelector('[data-stat="base"]'),color:document.querySelector('[data-stat="color"]')};
-  cards.skincare.querySelector('.stat-head b').textContent=s.length; cards.base.querySelector('.stat-head b').textContent=b.length; cards.color.querySelector('.stat-head b').textContent=c.length;
+  const s=state.products.filter(p=>p.type==='skincare'), b=state.products.filter(p=>p.type==='base'), c=state.products.filter(p=>p.type==='color'), p=state.products.filter(p=>p.type==='perfume');
+  const cards={skincare:document.querySelector('[data-stat="skincare"]'),base:document.querySelector('[data-stat="base"]'),color:document.querySelector('[data-stat="color"]'),perfume:document.querySelector('[data-stat="perfume"]')};
+  cards.skincare.querySelector('.stat-head b').textContent=s.length; cards.base.querySelector('.stat-head b').textContent=b.length; cards.color.querySelector('.stat-head b').textContent=c.length; cards.perfume.querySelector('.stat-head b').textContent=p.length;
   const sr=cards.skincare.querySelectorAll('.stat-row strong'); sr[0].textContent=s.filter(x=>x.category==='토너').length; sr[1].textContent=s.filter(x=>x.category==='크림').length; sr[2].textContent=s.filter(x=>['에센스','앰플'].includes(x.category)).length;
   const br=cards.base.querySelectorAll('.stat-row strong'); br[0].textContent=b.filter(x=>x.category==='파운데이션').length; br[1].textContent=b.filter(x=>x.category==='쿠션').length; br[2].textContent=b.filter(x=>x.category==='컨실러').length;
   const cr=cards.color.querySelectorAll('.stat-row strong'); cr[0].textContent=c.filter(x=>['아이브로우','아이섀도우','팔레트','아이라이너','마스카라','글리터'].includes(x.category)).length; cr[1].textContent=c.filter(x=>x.category==='블러셔').length; cr[2].textContent=c.filter(x=>x.category==='립').length;
+  const pr=cards.perfume.querySelectorAll('.stat-row strong'); if(pr[0])pr[0].textContent=p.length;
   document.querySelector('.wish-stat').innerHTML=`${state.wishlist.length} <small>items</small>`;
   document.querySelector('[data-stat="wishlist"] p:not(.eyebrow) strong').textContent=state.wishlist.filter(x=>x.priority==='가져야해').length;
 }
 function renderRecent(){ document.getElementById('recentGrid').innerHTML=state.products.length?state.products.slice(0,6).map(cardHTML).join(''):emptyHTML('첫 화장품을 등록해 보세요.'); }
-function renderAll(){ renderType('skincare'); renderType('base'); renderType('color'); renderWishlist(); renderStats(); renderRecent(); refreshSearchFilters(); runSearch(); }
+function renderAll(){ renderType('skincare'); renderType('base'); renderType('color'); renderType('perfume'); renderWishlist(); renderStats(); renderRecent(); refreshSearchFilters(); runSearch(); }
 
 function buildImageInputs(type,existingImages={}){
   const box=document.getElementById('productImageInputs');
@@ -132,9 +134,14 @@ function openProductForm(type,prefill=null){
   document.getElementById('productModalTitle').textContent=`${TYPES[type].label} ${productEditId?'수정':'등록'}`;
   document.getElementById('productCategory').innerHTML=`<option value="">선택</option>${TYPES[type].categories.map(x=>`<option>${x}</option>`).join('')}`;
   const source=p||prefill||{};
-  document.getElementById('productCategory').value=source.category||''; document.getElementById('productBrand').value=source.brand||''; document.getElementById('productName').value=source.name||'';
+  const categoryLabel=document.getElementById('productCategoryLabel');
+  categoryLabel.hidden=type==='perfume';
+  document.getElementById('productCategory').value=type==='perfume'?'향수':(source.category||''); document.getElementById('productBrand').value=source.brand||''; document.getElementById('productName').value=source.name||'';
   document.getElementById('productVolume').value=source.volume||''; document.getElementById('productStorage').value=source.storage||''; document.getElementById('productPrice').value=source.price||'';
   document.getElementById('productPurchaseDate').value=source.purchaseDate||''; document.getElementById('productTags').value=(source.tags||[]).join(', '); document.getElementById('productMemo').value=source.memo||'';
+  const fragranceWrap=document.getElementById('fragranceNotesWrap');
+  fragranceWrap.hidden=type!=='perfume';
+  document.getElementById('productFragranceNotes').value=source.fragranceNotes||'';
   buildImageInputs(type,source.images||{}); document.getElementById('deleteProduct').hidden=!productEditId; document.getElementById('productModal').hidden=false;
 }
 function openWishForm(w=null){
@@ -148,7 +155,7 @@ function closeModal(id){ document.getElementById(id).hidden=true; }
 function detailGallery(p){ return `<div class="detail-gallery">${TYPES[p.type].images.map(label=>{const key=imageKey(label),src=p.images?.[key]||'';return `<figure>${src?`<img src="${src}" alt="${label}">`:`<div class="detail-placeholder">${label==='외관'?TYPES[p.type].emoji:'🎨'}</div>`}<figcaption>${label}</figcaption></figure>`}).join('')}</div>`; }
 function openDetail(id){
   const p=state.products.find(x=>x.id===id); if(!p)return; detailId=id; document.getElementById('detailEyebrow').textContent=TYPES[p.type].label.toUpperCase(); document.getElementById('detailTitle').textContent=p.name;
-  document.getElementById('detailContent').innerHTML=`${detailGallery(p)}<div class="detail-grid"><div class="detail-row"><span>카테고리</span><strong>${esc(p.category)}</strong></div><div class="detail-row"><span>브랜드</span><strong>${esc(p.brand||'—')}</strong></div><div class="detail-row"><span>용량</span><strong>${esc(p.volume||'—')}</strong></div><div class="detail-row"><span>보관 장소</span><strong>${esc(p.storage||'—')}</strong></div><div class="detail-row"><span>구매 가격</span><strong>${money(p.price)}</strong></div><div class="detail-row"><span>구매일</span><strong>${esc(p.purchaseDate||'—')}</strong></div></div>${p.memo?`<div class="detail-memo">${esc(p.memo)}</div>`:''}<div class="detail-tags">${(p.tags||[]).map(x=>`<span>#${esc(x)}</span>`).join('')}</div>`;
+  document.getElementById('detailContent').innerHTML=`${detailGallery(p)}<div class="detail-grid"><div class="detail-row"><span>카테고리</span><strong>${esc(p.category)}</strong></div><div class="detail-row"><span>브랜드</span><strong>${esc(p.brand||'—')}</strong></div><div class="detail-row"><span>용량</span><strong>${esc(p.volume||'—')}</strong></div><div class="detail-row"><span>보관 장소</span><strong>${esc(p.storage||'—')}</strong></div><div class="detail-row"><span>구매 가격</span><strong>${money(p.price)}</strong></div><div class="detail-row"><span>구매일</span><strong>${esc(p.purchaseDate||'—')}</strong></div>${p.type==='perfume'?`<div class="detail-row span-2"><span>향조 노트</span><strong>${esc(p.fragranceNotes||'—')}</strong></div>`:''}</div>${p.memo?`<div class="detail-memo">${esc(p.memo)}</div>`:''}<div class="detail-tags">${(p.tags||[]).map(x=>`<span>#${esc(x)}</span>`).join('')}</div>`;
   document.getElementById('detailModal').hidden=false;
 }
 
@@ -167,7 +174,7 @@ function refreshSearchFilters(){
 }
 function runSearch(){
   const q=(document.getElementById('searchKeyword').value||'').trim().toLowerCase(); const types=selectedValues('searchTypeFilters'),brands=selectedValues('searchBrandFilters'),tags=selectedValues('searchTagFilters'),cats=selectedValues('searchCategoryFilters');
-  const out=state.products.filter(p=>{const hay=[p.name,p.brand,p.memo,p.category,...(p.tags||[])].join(' ').toLowerCase();if(q&&!hay.includes(q))return false;if(types.length&&!types.includes(p.type))return false;if(brands.length&&!brands.includes(p.brand))return false;if(cats.length&&!cats.includes(p.category))return false;if(tags.length&&!tags.every(t=>(p.tags||[]).includes(t)))return false;return true;});
+  const out=state.products.filter(p=>{const hay=[p.name,p.brand,p.memo,p.category,p.fragranceNotes||'',...(p.tags||[])].join(' ').toLowerCase();if(q&&!hay.includes(q))return false;if(types.length&&!types.includes(p.type))return false;if(brands.length&&!brands.includes(p.brand))return false;if(cats.length&&!cats.includes(p.category))return false;if(tags.length&&!tags.every(t=>(p.tags||[]).includes(t)))return false;return true;});
   document.getElementById('searchResults').innerHTML=out.length?out.map(cardHTML).join(''):emptyHTML('조건에 맞는 제품이 없어요.'); const active=types.length+brands.length+tags.length+cats.length+(q?1:0);
   document.getElementById('searchSummary').textContent=active?`${out.length}개의 제품을 찾았어요. 선택한 조건은 모두 함께 적용됩니다.`:`전체 ${out.length}개의 제품을 표시하고 있어요.`;
 }
@@ -186,7 +193,7 @@ async function uploadProductImages(productId, existingPaths={}){
 }
 async function removeStoragePaths(paths){ const clean=[...new Set((paths||[]).filter(Boolean))]; if(!clean.length)return; const {error}=await sb.storage.from(BUCKET).remove(clean); if(error) console.warn('Image cleanup failed:',error); }
 
-async function moveWishToCollection(id){ const w=state.wishlist.find(x=>x.id===id); if(!w)return; const map={'기초':'skincare','베이스':'base','색조':'color'}, type=map[w.category]; if(!type)return; openProductForm(type,{name:w.name,brand:w.brand,price:w.price,purchaseDate:w.purchaseDate,tags:w.tags,memo:w.memo}); moveWishAfterProductSave=id; }
+async function moveWishToCollection(id){ const w=state.wishlist.find(x=>x.id===id); if(!w)return; const map={'기초':'skincare','베이스':'base','색조':'color','향수':'perfume'}, type=map[w.category]; if(!type)return; openProductForm(type,{name:w.name,brand:w.brand,price:w.price,purchaseDate:w.purchaseDate,tags:w.tags,memo:w.memo}); moveWishAfterProductSave=id; }
 
 function setAuthUI(user){
   currentUser=user||null; document.getElementById('authGate').hidden=Boolean(user); document.querySelector('.app-shell').classList.toggle('app-locked',!user);
@@ -241,7 +248,7 @@ document.getElementById('productForm').addEventListener('submit',async e=>{
     const type=document.getElementById('productType').value, existing=state.products.find(x=>x.id===productEditId), productId=productEditId||uid();
     const category=document.getElementById('productCategory').value, name=document.getElementById('productName').value.trim(); if(!category||!name)throw new Error('카테고리와 이름은 필수예요.');
     const {newPaths,oldPathsToDelete}=await uploadProductImages(productId,existing?.imagePaths||{});
-    const payload={id:productId,user_id:currentUser.id,type,category,brand:document.getElementById('productBrand').value.trim(),name,volume:document.getElementById('productVolume').value.trim(),storage_location:document.getElementById('productStorage').value.trim(),purchase_price:Number(document.getElementById('productPrice').value||0),purchase_date:dateOrNull(document.getElementById('productPurchaseDate').value),tags:parseTags(document.getElementById('productTags').value),memo:document.getElementById('productMemo').value.trim(),image_paths:newPaths,updated_at:new Date().toISOString()};
+    const payload={id:productId,user_id:currentUser.id,type,category,brand:document.getElementById('productBrand').value.trim(),name,volume:document.getElementById('productVolume').value.trim(),storage_location:document.getElementById('productStorage').value.trim(),purchase_price:Number(document.getElementById('productPrice').value||0),purchase_date:dateOrNull(document.getElementById('productPurchaseDate').value),tags:parseTags(document.getElementById('productTags').value),memo:document.getElementById('productMemo').value.trim(),fragrance_notes:type==='perfume'?document.getElementById('productFragranceNotes').value.trim():'',image_paths:newPaths,updated_at:new Date().toISOString()};
     const {error}=await sb.from('cosmetics').upsert(payload,{onConflict:'id'}); if(error)throw error; await removeStoragePaths(oldPathsToDelete);
     if(moveWishAfterProductSave){const {error:werr}=await sb.from('wishlist').delete().eq('id',moveWishAfterProductSave);if(werr)throw werr;moveWishAfterProductSave=null;}
     closeModal('productModal'); await reload(); showView(type);
