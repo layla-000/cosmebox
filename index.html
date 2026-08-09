@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f1f0" />
+  <meta name="description" content="Personal cosmetics collection manager" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <title>Cosmetic Box</title>
+  <link rel="stylesheet" href="styles.css?v=0.3.0" />
+</head>
+<body>
+  <section class="auth-gate" id="authGate">
+    <div class="auth-card">
+      <div class="auth-brand-mark">CB</div>
+      <p class="eyebrow">COSMETIC BOX</p>
+      <h1>My Vanity Archive</h1>
+      <p class="auth-copy">내 계정으로 로그인하면 내 화장품과 위시리스트만 보여요.</p>
+      <form id="loginForm" class="login-form">
+        <label>이메일<input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com" /></label>
+        <label>비밀번호<input id="loginPassword" type="password" autocomplete="current-password" required /></label>
+        <button class="primary-button auth-submit" type="submit">Login</button>
+      </form>
+      <p class="auth-message" id="authMessage"></p>
+      <p class="auth-config-note" id="authConfigNote" hidden>Supabase 설정이 아직 필요해요. <code>config.js</code>에 Project URL과 Publishable Key를 입력해 주세요.</p>
+    </div>
+  </section>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">CB</div>
+        <div><strong>Cosmetic Box</strong><span>My Vanity Archive</span></div>
+      </div>
+
+      <nav class="nav-list" aria-label="주 메뉴">
+        <button class="nav-item active" data-view="dashboard"><span>⌂</span> Dashboard</button>
+        <button class="nav-item" data-view="skincare"><span>◌</span> 기초</button>
+        <button class="nav-item" data-view="base"><span>◇</span> 베이스</button>
+        <button class="nav-item" data-view="color"><span>✦</span> 색조</button>
+        <button class="nav-item" data-view="wishlist"><span>☆</span> Wishlist</button>
+        <button class="nav-item" data-view="search"><span>⌕</span> Search</button>
+      </nav>
+
+      <div class="sidebar-note"><span class="status-dot"></span> v0.3 · Supabase sync</div>
+    </aside>
+    <button class="sidebar-scrim" id="sidebarScrim" aria-label="메뉴 닫기"></button>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menuButton" aria-label="메뉴 열기">☰</button>
+        <div>
+          <p class="eyebrow">COSMETIC BOX</p>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-button" data-view-jump="search" aria-label="검색">⌕</button>
+          <div class="account-menu"><button class="avatar" id="accountButton" title="내 계정">ME</button><div class="account-popover" id="accountPopover" hidden><strong id="accountEmail">—</strong><small>내 데이터만 동기화돼요.</small><button id="logoutButton" type="button">로그아웃</button></div></div>
+        </div>
+      </header>
+
+      <section class="view active" id="view-dashboard">
+        <section class="hero-panel">
+          <div>
+            <p class="eyebrow">MY VANITY ARCHIVE</p>
+            <h2>가지고 있는 화장품을 한눈에 정리해요.</h2>
+            <p class="hero-copy">기초, 베이스, 색조 제품과 위시리스트를 빠르게 등록하고 브랜드·태그·세부 카테고리로 찾아보세요.</p>
+          </div>
+          <div class="hero-badge">💄</div>
+        </section>
+
+        <section class="section-block">
+          <div class="section-heading"><div><p class="eyebrow">QUICK ADD</p><h2>빠른 등록</h2></div></div>
+          <div class="quick-grid four">
+            <button class="quick-card" data-add-type="skincare"><span class="quick-icon">🫧</span><span><strong>기초 등록</strong><small>Skincare</small></span><b>＋</b></button>
+            <button class="quick-card" data-add-type="base"><span class="quick-icon">🪞</span><span><strong>베이스 등록</strong><small>Base</small></span><b>＋</b></button>
+            <button class="quick-card" data-add-type="color"><span class="quick-icon">💋</span><span><strong>색조 등록</strong><small>Color</small></span><b>＋</b></button>
+            <button class="quick-card" data-add-type="wishlist"><span class="quick-icon">⭐</span><span><strong>위시리스트</strong><small>Wishlist</small></span><b>＋</b></button>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="dashboard-search">
+            <span>⌕</span>
+            <input id="dashboardSearch" type="search" placeholder="브랜드, 이름, 태그 검색" />
+            <button data-view-jump="search">상세 검색</button>
+          </div>
+        </section>
+
+        <section class="stats-grid">
+          <article class="stat-card" data-stat="skincare">
+            <div class="stat-head"><span>🫧 기초</span><b>0</b></div>
+            <div class="stat-row"><span>토너</span><strong>0</strong></div><div class="stat-row"><span>크림</span><strong>0</strong></div><div class="stat-row"><span>에센스·앰플</span><strong>0</strong></div>
+          </article>
+          <article class="stat-card" data-stat="base">
+            <div class="stat-head"><span>🪞 베이스</span><b>0</b></div>
+            <div class="stat-row"><span>파운데이션</span><strong>0</strong></div><div class="stat-row"><span>쿠션</span><strong>0</strong></div><div class="stat-row"><span>컨실러</span><strong>0</strong></div>
+          </article>
+          <article class="stat-card" data-stat="color">
+            <div class="stat-head"><span>💋 색조</span><b>0</b></div>
+            <div class="stat-row"><span>아이</span><strong>0</strong></div><div class="stat-row"><span>블러셔</span><strong>0</strong></div><div class="stat-row"><span>립</span><strong>0</strong></div>
+          </article>
+          <article class="stat-card accent-card" data-stat="wishlist">
+            <p class="eyebrow">WISHLIST</p><div class="wish-stat">0 <small>items</small></div><p>가져야해 <strong>0</strong></p><button data-view-jump="wishlist">위시리스트 보기 →</button>
+          </article>
+        </section>
+
+        <section class="section-block">
+          <div class="section-heading row"><div><p class="eyebrow">RECENTLY ADDED</p><h2>최근 등록</h2></div><button class="text-button" data-view-jump="search">전체 보기 →</button></div>
+          <div class="card-grid compact" id="recentGrid"></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-skincare">
+        <div class="page-tools"><div><p class="eyebrow">SKINCARE</p><h2>기초 화장품</h2></div><button class="primary-button" data-add-type="skincare">＋ Add Skincare</button></div>
+        <div class="category-chips" id="skincareChips"></div>
+        <div class="card-grid" id="skincareGrid"></div>
+      </section>
+
+      <section class="view" id="view-base">
+        <div class="page-tools"><div><p class="eyebrow">BASE</p><h2>베이스 화장품</h2></div><button class="primary-button" data-add-type="base">＋ Add Base</button></div>
+        <div class="category-chips" id="baseChips"></div>
+        <div class="card-grid" id="baseGrid"></div>
+      </section>
+
+      <section class="view" id="view-color">
+        <div class="page-tools"><div><p class="eyebrow">COLOR</p><h2>색조 화장품</h2></div><button class="primary-button" data-add-type="color">＋ Add Color</button></div>
+        <div class="category-chips" id="colorChips"></div>
+        <div class="card-grid" id="colorGrid"></div>
+      </section>
+
+      <section class="view" id="view-wishlist">
+        <div class="page-tools"><div><p class="eyebrow">WISHLIST</p><h2>위시리스트</h2></div><button class="primary-button" data-add-type="wishlist">＋ Add Wishlist</button></div>
+        <div class="toolbar wish-toolbar"><select id="wishPriorityFilter"><option value="">우선순위 · 전체</option><option>관심</option><option>보통</option><option>가져야해</option></select><select id="wishStatusFilter"><option value="">구매 상태 · 전체</option><option>아직못삼</option><option>안사기로함</option><option>구매!</option></select></div>
+        <div class="wishlist-list" id="wishlistList"></div>
+      </section>
+
+      <section class="view" id="view-search">
+        <div class="page-tools"><div><p class="eyebrow">ADVANCED SEARCH</p><h2>상세 검색</h2></div></div>
+        <section class="search-panel">
+          <label class="search-field wide"><span>⌕</span><input id="searchKeyword" type="search" placeholder="제품명, 브랜드, 메모에서 검색" /></label>
+          <div class="search-group"><div class="search-label">종류</div><div class="checkbox-chips" id="searchTypeFilters"></div></div>
+          <div class="search-group"><div class="search-label">브랜드 <small>하나 이상 선택 가능</small></div><div class="checkbox-chips" id="searchBrandFilters"></div></div>
+          <div class="search-group"><div class="search-label">태그 <small>하나 이상 선택 가능</small></div><div class="checkbox-chips" id="searchTagFilters"></div></div>
+          <div class="search-group"><div class="search-label">세부 카테고리 <small>하나 이상 선택 가능</small></div><div class="checkbox-chips" id="searchCategoryFilters"></div></div>
+          <div class="search-actions"><button class="secondary-button" id="resetSearch">초기화</button><button class="primary-button" id="runSearch">검색</button></div>
+        </section>
+        <div class="search-summary" id="searchSummary">전체 제품을 표시하고 있어요.</div>
+        <div class="card-grid" id="searchResults"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="productModal" hidden>
+    <div class="modal-card form-modal">
+      <div class="modal-head"><div><p class="eyebrow" id="productModalEyebrow">NEW ITEM</p><h2 id="productModalTitle">화장품 등록</h2></div><button class="icon-button" data-close-modal="productModal">×</button></div>
+      <form id="productForm">
+        <input type="hidden" id="productType" />
+        <div class="form-grid two">
+          <label>카테고리<select id="productCategory" required></select></label>
+          <label>브랜드<input id="productBrand" type="text" placeholder="예: NARS" /></label>
+          <label class="span-2">이름<input id="productName" type="text" required placeholder="제품명을 입력해 주세요" /></label>
+          <label>용량<input id="productVolume" type="text" placeholder="예: 30ml / 4g" /></label>
+          <label>보관 장소<input id="productStorage" type="text" placeholder="예: 화장대 1단" /></label>
+          <label>구매 가격<input id="productPrice" type="number" min="0" step="1" placeholder="0" /></label>
+          <label>구매일<input id="productPurchaseDate" type="date" /></label>
+          <label class="span-2">태그<input id="productTags" type="text" placeholder="쉼표로 구분: 데일리, 겨울, 재구매" /></label>
+        </div>
+        <div class="image-inputs" id="productImageInputs"></div>
+        <label>메모<textarea id="productMemo" rows="4" placeholder="사용감, 유통기한, 색상 메모 등을 자유롭게 적어 주세요"></textarea></label>
+        <div class="form-actions"><button type="button" class="danger-text" id="deleteProduct" hidden>삭제</button><span class="spacer"></span><button type="button" class="secondary-button" data-close-modal="productModal">취소</button><button class="primary-button" type="submit">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="wishlistModal" hidden>
+    <div class="modal-card form-modal">
+      <div class="modal-head"><div><p class="eyebrow">WISHLIST</p><h2 id="wishlistModalTitle">위시리스트 등록</h2></div><button class="icon-button" data-close-modal="wishlistModal">×</button></div>
+      <form id="wishlistForm">
+        <div class="form-grid two">
+          <label class="span-2">이름<input id="wishName" required type="text" /></label>
+          <label>카테고리<select id="wishCategory" required><option value="">선택</option><option>기초</option><option>베이스</option><option>색조</option><option>기타</option></select></label>
+          <label>브랜드<input id="wishBrand" type="text" /></label>
+          <label>가격<input id="wishPrice" type="number" min="0" step="1" /></label>
+          <label>우선순위<select id="wishPriority"><option>관심</option><option selected>보통</option><option>가져야해</option></select></label>
+          <label>구매 상태<select id="wishPurchaseStatus"><option selected>아직못삼</option><option>안사기로함</option><option>구매!</option></select></label>
+          <label>판매처<input id="wishSeller" type="text" /></label>
+          <label class="span-2">판매 링크<input id="wishSaleUrl" type="url" placeholder="https://" /></label>
+          <label>구매일<input id="wishPurchaseDate" type="date" /></label>
+          <label>태그<input id="wishTags" type="text" placeholder="쉼표로 구분" /></label>
+          <label class="span-2">메모<textarea id="wishMemo" rows="4"></textarea></label>
+        </div>
+        <div class="form-actions"><button type="button" class="danger-text" id="deleteWish" hidden>삭제</button><span class="spacer"></span><button type="button" class="secondary-button" data-close-modal="wishlistModal">취소</button><button class="primary-button" type="submit">저장</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="detailModal" hidden>
+    <div class="modal-card detail-modal">
+      <div class="modal-head"><div><p class="eyebrow" id="detailEyebrow">ITEM</p><h2 id="detailTitle">상세</h2></div><button class="icon-button" data-close-modal="detailModal">×</button></div>
+      <div id="detailContent"></div>
+      <div class="form-actions"><button class="secondary-button" data-close-modal="detailModal">닫기</button><button class="primary-button" id="editDetailButton">수정</button></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=0.3.0"></script>
+  <script src="app.js?v=0.3.0"></script>
+</body>
+</html>
