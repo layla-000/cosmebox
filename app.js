@@ -10,6 +10,10 @@ const cfg = window.CosmeticBoxConfig || {};
 const isConfigured = Boolean(cfg.supabaseUrl && cfg.supabasePublishableKey && !cfg.supabaseUrl.includes('YOUR_') && !cfg.supabasePublishableKey.includes('YOUR_'));
 const sb = isConfigured && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabasePublishableKey) : null;
 const BUCKET = cfg.storageBucket || 'cosmetic-images';
+const IMAGE_MAIN_MAX = 1600;
+const IMAGE_THUMB_MAX = 640;
+const IMAGE_MAIN_QUALITY = 0.82;
+const IMAGE_THUMB_QUALITY = 0.76;
 
 let currentUser = null;
 let state = { products: [], wishlist: [] };
@@ -25,6 +29,7 @@ function esc(s=''){ return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&l
 function parseTags(v=''){ return [...new Set(v.split(',').map(x=>x.trim()).filter(Boolean))]; }
 function dateOrNull(v){ return v || null; }
 function imageKey(label){ return label==='외관' ? 'exterior' : label==='브랜드 발색샷' ? 'brandSwatch' : 'realSwatch'; }
+function thumbKey(key){ return `${key}Thumb`; }
 function setBusy(button,busy,label='저장 중…'){ if(!button)return; if(busy){button.dataset.originalText=button.textContent;button.textContent=label;button.disabled=true;} else {button.textContent=button.dataset.originalText||button.textContent;button.disabled=false;} }
 function showError(err, fallback='문제가 생겼어요.'){ console.error(err); alert(err?.message || fallback); }
 
@@ -90,10 +95,10 @@ function showView(view){
 }
 function emptyHTML(text='아직 등록된 항목이 없어요.'){ return `<div class="empty-state">${text}</div>`; }
 function cardHTML(p){
-  const t=TYPES[p.type], exterior=p.images?.exterior||'', brandSwatch=p.images?.brandSwatch||'', split=['base','color'].includes(p.type);
+  const t=TYPES[p.type], exterior=p.images?.exteriorThumb||p.images?.exterior||'', brandSwatch=p.images?.brandSwatchThumb||p.images?.brandSwatch||'', split=['base','color'].includes(p.type);
   const image=split
-    ? `<div class="card-image split"><div class="image-half">${exterior?`<img src="${exterior}" alt="${esc(p.name)} 외관">`:`<span class="placeholder-art">${t.emoji}</span>`}</div><div class="image-half">${brandSwatch?`<img src="${brandSwatch}" alt="${esc(p.name)} 브랜드 발색샷">`:`<span class="placeholder-art">🎨</span>`}</div><span class="card-badge">${esc(p.category)}</span></div>`
-    : `<div class="card-image">${exterior?`<img src="${exterior}" alt="${esc(p.name)} 외관">`:`<span class="placeholder-art">${t.emoji}</span>`}<span class="card-badge">${esc(p.category)}</span></div>`;
+    ? `<div class="card-image split"><div class="image-half">${exterior?`<img src="${exterior}" alt="${esc(p.name)} 외관" loading="lazy" decoding="async">`:`<span class="placeholder-art">${t.emoji}</span>`}</div><div class="image-half">${brandSwatch?`<img src="${brandSwatch}" alt="${esc(p.name)} 브랜드 발색샷" loading="lazy" decoding="async">`:`<span class="placeholder-art">🎨</span>`}</div><span class="card-badge">${esc(p.category)}</span></div>`
+    : `<div class="card-image">${exterior?`<img src="${exterior}" alt="${esc(p.name)} 외관" loading="lazy" decoding="async">`:`<span class="placeholder-art">${t.emoji}</span>`}<span class="card-badge">${esc(p.category)}</span></div>`;
   return `<article class="product-card" data-product-id="${p.id}">${image}<div class="card-body"><div class="card-kicker">${esc(p.brand||t.label)}</div><h3>${esc(p.name)}</h3><div class="card-meta">${esc(p.volume||'용량 미등록')} · ${esc(p.storage||'보관 장소 미등록')}</div><div class="card-tags">${(p.tags||[]).slice(0,4).map(x=>`<span>#${esc(x)}</span>`).join('')}</div></div></article>`;
 }
 function renderCategoryChips(type){ const box=document.getElementById(`${type}Chips`); box.innerHTML=['전체',...TYPES[type].categories].map((c,i)=>`<button class="chip ${i===0?'active':''}" data-category-filter="${esc(c)}" data-type="${type}">${esc(c)}</button>`).join(''); }
@@ -119,7 +124,7 @@ function renderAll(){ renderType('skincare'); renderType('base'); renderType('co
 
 function buildImageInputs(type,existingImages={}){
   const box=document.getElementById('productImageInputs');
-  box.innerHTML=TYPES[type].images.map(label=>{const key=imageKey(label),src=existingImages[key]||'';return `<div class="image-picker"><small>${label}</small><div class="image-preview" id="preview-${key}">${src?`<img src="${src}" alt="${label}">`:`<span>${label==='외관'?TYPES[type].emoji:'🎨'}</span>`}</div><input type="file" accept="image/*" data-image-key="${key}"></div>`}).join('');
+  box.innerHTML=TYPES[type].images.map(label=>{const key=imageKey(label),src=existingImages[key]||'';return `<div class="image-picker"><small>${label}</small><div class="image-preview" id="preview-${key}">${src?`<img src="${src}" alt="${label}" decoding="async">`:`<span>${label==='외관'?TYPES[type].emoji:'🎨'}</span>`}</div><input type="file" accept="image/*" data-image-key="${key}"></div>`}).join('');
   box.querySelectorAll('input[type=file]').forEach(input=>input.addEventListener('change',()=>{
     const key=input.dataset.imageKey, file=input.files?.[0]; if(!file)return;
     pendingImageFiles[key]=file;
@@ -152,7 +157,7 @@ function openWishForm(w=null){
   document.getElementById('wishTags').value=(src.tags||[]).join(', '); document.getElementById('wishMemo').value=src.memo||''; document.getElementById('deleteWish').hidden=!wishEditId; document.getElementById('wishlistModal').hidden=false;
 }
 function closeModal(id){ document.getElementById(id).hidden=true; }
-function detailGallery(p){ return `<div class="detail-gallery">${TYPES[p.type].images.map(label=>{const key=imageKey(label),src=p.images?.[key]||'';return `<figure>${src?`<img src="${src}" alt="${label}">`:`<div class="detail-placeholder">${label==='외관'?TYPES[p.type].emoji:'🎨'}</div>`}<figcaption>${label}</figcaption></figure>`}).join('')}</div>`; }
+function detailGallery(p){ return `<div class="detail-gallery">${TYPES[p.type].images.map(label=>{const key=imageKey(label),src=p.images?.[key]||'';return `<figure>${src?`<img src="${src}" alt="${label}" decoding="async">`:`<div class="detail-placeholder">${label==='외관'?TYPES[p.type].emoji:'🎨'}</div>`}<figcaption>${label}</figcaption></figure>`}).join('')}</div>`; }
 function openDetail(id){
   const p=state.products.find(x=>x.id===id); if(!p)return; detailId=id; document.getElementById('detailEyebrow').textContent=TYPES[p.type].label.toUpperCase(); document.getElementById('detailTitle').textContent=p.name;
   document.getElementById('detailContent').innerHTML=`${detailGallery(p)}<div class="detail-grid"><div class="detail-row"><span>카테고리</span><strong>${esc(p.category)}</strong></div><div class="detail-row"><span>브랜드</span><strong>${esc(p.brand||'—')}</strong></div><div class="detail-row"><span>용량</span><strong>${esc(p.volume||'—')}</strong></div><div class="detail-row"><span>보관 장소</span><strong>${esc(p.storage||'—')}</strong></div><div class="detail-row"><span>구매 가격</span><strong>${money(p.price)}</strong></div><div class="detail-row"><span>구매일</span><strong>${esc(p.purchaseDate||'—')}</strong></div>${p.type==='perfume'?`<div class="detail-row span-2"><span>향조 노트</span><strong>${esc(p.fragranceNotes||'—')}</strong></div>`:''}</div>${p.memo?`<div class="detail-memo">${esc(p.memo)}</div>`:''}<div class="detail-tags">${(p.tags||[]).map(x=>`<span>#${esc(x)}</span>`).join('')}</div>`;
@@ -180,14 +185,43 @@ function runSearch(){
 }
 function resetSearch(){ document.getElementById('searchKeyword').value=''; document.querySelectorAll('#view-search input[type=checkbox]').forEach(x=>x.checked=false); runSearch(); }
 
-function fileExt(file){ const byName=(file.name.split('.').pop()||'').toLowerCase(); if(/^[a-z0-9]{2,5}$/.test(byName)) return byName; const map={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','image/heif':'heif'}; return map[file.type]||'jpg'; }
+function loadBitmap(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('이미지를 읽지 못했어요. JPG/PNG/WebP 이미지를 사용해 주세요.')); };
+    img.src=url;
+  });
+}
+async function resizeImage(file,maxSide,quality){
+  const img=await loadBitmap(file);
+  const scale=Math.min(1,maxSide/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));
+  const width=Math.max(1,Math.round((img.naturalWidth||img.width)*scale));
+  const height=Math.max(1,Math.round((img.naturalHeight||img.height)*scale));
+  const canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height;
+  const ctx=canvas.getContext('2d',{alpha:false}); ctx.drawImage(img,0,0,width,height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+  if(!blob) throw new Error('이미지 최적화에 실패했어요.');
+  return blob;
+}
+async function uploadBlob(path,blob){
+  const {error}=await sb.storage.from(BUCKET).upload(path,blob,{cacheControl:'31536000',upsert:false,contentType:'image/webp'});
+  if(error) throw error;
+}
 async function uploadProductImages(productId, existingPaths={}){
   const newPaths={...existingPaths}, oldPathsToDelete=[];
   for(const [key,file] of Object.entries(pendingImageFiles)){
-    const path=`${currentUser.id}/${productId}/${key}-${Date.now()}-${Math.random().toString(36).slice(2,7)}.${fileExt(file)}`;
-    const { error }=await sb.storage.from(BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type||undefined});
-    if(error) throw error;
-    if(newPaths[key]) oldPathsToDelete.push(newPaths[key]); newPaths[key]=path;
+    const stamp=`${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+    const mainPath=`${currentUser.id}/${productId}/${key}-${stamp}.webp`;
+    const thumbPath=`${currentUser.id}/${productId}/${key}-thumb-${stamp}.webp`;
+    const [mainBlob,thumbBlob]=await Promise.all([
+      resizeImage(file,IMAGE_MAIN_MAX,IMAGE_MAIN_QUALITY),
+      resizeImage(file,IMAGE_THUMB_MAX,IMAGE_THUMB_QUALITY)
+    ]);
+    await Promise.all([uploadBlob(mainPath,mainBlob),uploadBlob(thumbPath,thumbBlob)]);
+    if(newPaths[key]) oldPathsToDelete.push(newPaths[key]);
+    if(newPaths[thumbKey(key)]) oldPathsToDelete.push(newPaths[thumbKey(key)]);
+    newPaths[key]=mainPath; newPaths[thumbKey(key)]=thumbPath;
   }
   return {newPaths,oldPathsToDelete};
 }
