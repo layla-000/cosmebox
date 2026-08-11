@@ -85,8 +85,8 @@ async function refreshAuthSessionForClockSkew(){
 
 async function loadProtectedTablesOnce(){
   const [productsRes, wishlistRes] = await Promise.all([
-    sb.from('cosmetics').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false }),
-    sb.from('wishlist').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false })
+    sb.from('cosmetic_items').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false }),
+    sb.from('cosmetic_wishlist').select('*').eq('user_id', currentUser.id).order('updated_at', { ascending:false })
   ]);
 
   // Throw the first auth/data error so the caller can decide whether it is safe to retry.
@@ -329,8 +329,8 @@ document.getElementById('productForm').addEventListener('submit',async e=>{
     const category=document.getElementById('productCategory').value, name=document.getElementById('productName').value.trim(); if(!category||!name)throw new Error('카테고리와 이름은 필수예요.');
     const {newPaths,oldPathsToDelete}=await uploadProductImages(productId,existing?.imagePaths||{});
     const payload={id:productId,user_id:currentUser.id,type,category,brand:document.getElementById('productBrand').value.trim(),name,volume:document.getElementById('productVolume').value.trim(),storage_location:document.getElementById('productStorage').value.trim(),purchase_price:Number(document.getElementById('productPrice').value||0),purchase_date:dateOrNull(document.getElementById('productPurchaseDate').value),tags:parseTags(document.getElementById('productTags').value),memo:document.getElementById('productMemo').value.trim(),fragrance_notes:type==='perfume'?document.getElementById('productFragranceNotes').value.trim():'',image_paths:newPaths,updated_at:new Date().toISOString()};
-    const {error}=await sb.from('cosmetics').upsert(payload,{onConflict:'id'}); if(error)throw error; await removeStoragePaths(oldPathsToDelete);
-    if(moveWishAfterProductSave){const {error:werr}=await sb.from('wishlist').delete().eq('id',moveWishAfterProductSave);if(werr)throw werr;moveWishAfterProductSave=null;}
+    const {error}=await sb.from('cosmetic_items').upsert(payload,{onConflict:'id'}); if(error)throw error; await removeStoragePaths(oldPathsToDelete);
+    if(moveWishAfterProductSave){const {error:werr}=await sb.from('cosmetic_wishlist').delete().eq('id',moveWishAfterProductSave);if(werr)throw werr;moveWishAfterProductSave=null;}
     closeModal('productModal'); await reload(); showView(type);
   }catch(err){showError(err,'화장품을 저장하지 못했어요.');}finally{setBusy(submit,false);}
 });
@@ -340,12 +340,12 @@ document.getElementById('wishlistForm').addEventListener('submit',async e=>{
   try{
     const id=wishEditId||uid(),name=document.getElementById('wishName').value.trim(),category=document.getElementById('wishCategory').value;if(!name||!category)throw new Error('이름과 카테고리는 필수예요.');
     const payload={id,user_id:currentUser.id,name,category,brand:document.getElementById('wishBrand').value.trim(),price:Number(document.getElementById('wishPrice').value||0),priority:document.getElementById('wishPriority').value,purchase_status:document.getElementById('wishPurchaseStatus').value,seller:document.getElementById('wishSeller').value.trim(),sale_url:document.getElementById('wishSaleUrl').value.trim(),purchase_date:dateOrNull(document.getElementById('wishPurchaseDate').value),tags:parseTags(document.getElementById('wishTags').value),memo:document.getElementById('wishMemo').value.trim(),updated_at:new Date().toISOString()};
-    const {error}=await sb.from('wishlist').upsert(payload,{onConflict:'id'});if(error)throw error;closeModal('wishlistModal');await reload();showView('wishlist');
+    const {error}=await sb.from('cosmetic_wishlist').upsert(payload,{onConflict:'id'});if(error)throw error;closeModal('wishlistModal');await reload();showView('wishlist');
   }catch(err){showError(err,'위시리스트를 저장하지 못했어요.');}finally{setBusy(submit,false);}
 });
 
-document.getElementById('deleteProduct').addEventListener('click',async()=>{if(!productEditId||!confirm('이 화장품을 삭제할까요?'))return;try{const p=state.products.find(x=>x.id===productEditId);const{error}=await sb.from('cosmetics').delete().eq('id',productEditId);if(error)throw error;await removeStoragePaths(Object.values(p?.imagePaths||{}));closeModal('productModal');await reload();}catch(e){showError(e,'삭제하지 못했어요.');}});
-document.getElementById('deleteWish').addEventListener('click',async()=>{if(!wishEditId||!confirm('이 위시리스트 항목을 삭제할까요?'))return;try{const{error}=await sb.from('wishlist').delete().eq('id',wishEditId);if(error)throw error;closeModal('wishlistModal');await reload();}catch(e){showError(e,'삭제하지 못했어요.');}});
+document.getElementById('deleteProduct').addEventListener('click',async()=>{if(!productEditId||!confirm('이 화장품을 삭제할까요?'))return;try{const p=state.products.find(x=>x.id===productEditId);const{error}=await sb.from('cosmetic_items').delete().eq('id',productEditId);if(error)throw error;await removeStoragePaths(Object.values(p?.imagePaths||{}));closeModal('productModal');await reload();}catch(e){showError(e,'삭제하지 못했어요.');}});
+document.getElementById('deleteWish').addEventListener('click',async()=>{if(!wishEditId||!confirm('이 위시리스트 항목을 삭제할까요?'))return;try{const{error}=await sb.from('cosmetic_wishlist').delete().eq('id',wishEditId);if(error)throw error;closeModal('wishlistModal');await reload();}catch(e){showError(e,'삭제하지 못했어요.');}});
 document.getElementById('editDetailButton').addEventListener('click',()=>{const p=state.products.find(x=>x.id===detailId);if(!p)return;closeModal('detailModal');openProductForm(p.type,p);});
 document.getElementById('runSearch').addEventListener('click',runSearch); document.getElementById('resetSearch').addEventListener('click',resetSearch); document.getElementById('searchKeyword').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch();});
 
